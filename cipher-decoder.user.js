@@ -2,7 +2,7 @@
 // @name         百家姓暗号·核心价值观·佛曰 就地解密
 // @name:en      Cipher Decoder (Baijiaxing / Core Values / Foyue)
 // @namespace    loadingi.local
-// @version      0.3.0
+// @version      0.3.1
 // @description  自动识别百家姓暗号、核心价值观、佛曰密文并直接就地解密（附复制按钮，可切回原文/徽标模式）；裸磁力哈希自动补全火车头 magnet:?xt=urn:btih: 并加复制按钮；选中文本工具条默认关闭（Alt+Shift+D 开关），发帖输入框可明文↔密文转换。纯本地计算，零外部请求。
 // @description:en  Directly decode Baijiaxing / Core Values / Foyue ciphers in place with copy buttons; complete bare magnet hashes with the magnet:?xt=urn:btih: head; selection toolbar off by default (Alt+Shift+D to toggle), posting-box converter included. Fully local, no network requests.
 // @author       loadingi
@@ -817,11 +817,14 @@
     fab.type = 'button';
     fab.textContent = '密文转换';
     fab.className = 'cipher-decoder-badge';
-    fab.style.cssText = 'position:fixed;z-index:2147483646;padding:2px 10px;font-size:12px;' +
+    // 非常用功能：固定屏幕左下角低调待命，不跟随输入框挡正文/编辑区；
+    // 半透明降低存在感（左下角常有返回顶部等元素），hover 恢复不透明。
+    // z-index 低于弹窗面板（2147483647），展开框盖得住它。
+    fab.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:2147483646;' +
+      'padding:2px 10px;font-size:12px;opacity:.55;transition:opacity .15s;' +
       'border:1px solid #c9a227;border-radius:8px;background:#fff8e1;color:#7a5c00;cursor:pointer;';
-    const r = activeEditor.getBoundingClientRect();
-    fab.style.left = Math.max(4, r.right - 86) + 'px';
-    fab.style.top = Math.max(4, r.top - 28) + 'px';
+    fab.addEventListener('mouseenter', () => { fab.style.opacity = '1'; });
+    fab.addEventListener('mouseleave', () => { fab.style.opacity = '.55'; });
     fab.addEventListener('mousedown', (ev) => { ev.preventDefault(); openConvertPanel(activeEditor); });
     document.body.appendChild(fab);
   });
@@ -877,6 +880,10 @@
         <button data-act="close">取消</button>
       </div>
       <div class="cd-plain">${escapeHtml(selInfo.text.slice(0, 300))}${selInfo.text.length > 300 ? '…' : ''}</div>`);
+    // 转换框锚定左下角、按钮上方向上展开（max-width 已含 92vw 上限，不溢出）
+    box.style.left = '12px';
+    box.style.top = 'auto';
+    box.style.bottom = '48px';
     box.addEventListener('click', (e) => {
       const act = e.target.dataset && e.target.dataset.act;
       if (!act) return;
