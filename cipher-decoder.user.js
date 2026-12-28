@@ -2,9 +2,9 @@
 // @name         百家姓暗号·核心价值观·佛曰 就地解密
 // @name:en      Cipher Decoder (Baijiaxing / Core Values / Foyue)
 // @namespace    loadingi.local
-// @version      0.2.0
-// @description  自动识别百家姓暗号、核心价值观、佛曰密文并直接就地解密（附复制按钮，可切回原文/徽标模式）；裸磁力哈希自动补全火车头 magnet:?xt=urn:btih: 并加复制按钮；选中文本与发帖输入框可明文↔密文转换。纯本地计算，零外部请求。
-// @description:en  Directly decode Baijiaxing / Core Values / Foyue ciphers in place with copy buttons; complete bare magnet hashes with the magnet:?xt=urn:btih: head; selection and posting-box converter included. Fully local, no network requests.
+// @version      0.3.0
+// @description  自动识别百家姓暗号、核心价值观、佛曰密文并直接就地解密（附复制按钮，可切回原文/徽标模式）；裸磁力哈希自动补全火车头 magnet:?xt=urn:btih: 并加复制按钮；选中文本工具条默认关闭（Alt+Shift+D 开关），发帖输入框可明文↔密文转换。纯本地计算，零外部请求。
+// @description:en  Directly decode Baijiaxing / Core Values / Foyue ciphers in place with copy buttons; complete bare magnet hashes with the magnet:?xt=urn:btih: head; selection toolbar off by default (Alt+Shift+D to toggle), posting-box converter included. Fully local, no network requests.
 // @author       loadingi
 // @match        *://*/*
 // @run-at       document-idle
@@ -438,6 +438,9 @@
     // 直接解密模式（默认）：密文明文就地显示+复制按钮；
     // 徽标模式：保留密文，点徽标弹窗看明文。
     directMode: typeof GM_getValue === 'function' ? GM_getValue('directMode', true) : true,
+    // 选中文本工具条：自动解密已覆盖多数场景，默认关闭防打扰；
+    // Alt+Shift+D 或油猴菜单开关，状态持久化。
+    selectionToolbar: typeof GM_getValue === 'function' ? GM_getValue('selectionToolbar', false) : false,
     badgeCount: 0,
   };
   const hitRenderers = []; // 已标注节点的重渲染函数（模式切换时用）
@@ -461,13 +464,34 @@
       textarea, select { font: inherit; font-size: 13px; }
       textarea { width: 100%; box-sizing: border-box; min-height: 70px; }
       .cd-toolbar { display: flex; gap: 4px; padding: 4px; }
+      .cd-toast { position: fixed; left: 50%; bottom: 32px; transform: translateX(-50%);
+        z-index: 2147483647; background: rgba(34,34,34,.92); color: #fff; border-radius: 8px;
+        padding: 6px 14px; font: 13px/1.5 system-ui, sans-serif; pointer-events: none;
+        opacity: 0; transition: opacity .2s; }
+      .cd-toast.cd-show { opacity: 1; }
       .cd-fab { position: fixed; z-index: 2147483647; }
     </style>
-    <div id="cd-root"></div>`;
+    <div id="cd-root"></div><div id="cd-toast" class="cd-toast"></div>`;
   const root = shadow.getElementById('cd-root');
   (document.body || document.documentElement).appendChild(host);
 
   function closeBox() { root.innerHTML = ''; }
+
+  const toastEl = shadow.getElementById('cd-toast');
+  let toastTimer = null;
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('cd-show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('cd-show'), 1600);
+  }
+
+  function toggleSelectionToolbar() {
+    state.selectionToolbar = !state.selectionToolbar;
+    if (typeof GM_setValue === 'function') GM_setValue('selectionToolbar', state.selectionToolbar);
+    if (!state.selectionToolbar && root.querySelector('.cd-toolbar')) closeBox();
+    showToast('选中工具条已' + (state.selectionToolbar ? '开启' : '关闭') + '（Alt+Shift+D 切换）');
+  }
 
   function showBox(html, x, y) {
     closeBox();
@@ -736,8 +760,19 @@
     scanTimer = setTimeout(() => scanPage(document.body), 800);
   });
 
-  // ---------- 选中文本浮动工具条 ----------
+  // ---------- 选中文本浮动工具条（默认关闭，Alt+Shift+D 开关） ----------
+  // 选 Alt+Shift+D：避开 Ctrl+Shift+D（收藏全部标签页）、Alt+D（地址栏）、
+  // Ctrl+Alt+D（部分输入法/桌面环境占用）；输入框内不触发，防打字误触。
+  document.addEventListener('keydown', (e) => {
+    if (e.repeat || e.ctrlKey || e.metaKey || !e.altKey || !e.shiftKey || e.code !== 'KeyD') return;
+    const t = e.target;
+    if (t && t.closest && t.closest('textarea, input, select, [contenteditable]')) return;
+    e.preventDefault();
+    toggleSelectionToolbar();
+  });
+
   document.addEventListener('mouseup', () => {
+    if (!state.selectionToolbar) return;
     setTimeout(() => {
       const sel = window.getSelection();
       const text = sel ? sel.toString().trim() : '';
@@ -921,6 +956,8 @@
         ? '直接解密：密文就地显示为明文，旁附复制按钮，可点「原文」切回。'
         : '徽标模式：保留密文，点徽标弹窗查看明文。');
     });
+    GM_registerMenuCommand('选中工具条：' + (state.selectionToolbar ? '开（点击关闭）' : '关（点击开启，Alt+Shift+D）'),
+      toggleSelectionToolbar);
     GM_registerMenuCommand('自动识别：' + (state.autoDetect ? '开（点击关闭）' : '关（点击开启）'), () => {
       state.autoDetect = !state.autoDetect;
       if (typeof GM_setValue === 'function') GM_setValue('autoDetect', state.autoDetect);
