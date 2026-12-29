@@ -2,7 +2,7 @@
 // @name         百家姓暗号·核心价值观·与佛论禅 就地解密
 // @name:en      Cipher Decoder (Baijiaxing / Core Values / Foyue)
 // @namespace    loadingi.local
-// @version      0.6.0
+// @version      0.6.1
 // @description  自动识别百家姓暗号、核心价值观、佛曰/如是我闻/佛又曰密文并直接就地解密（两段式翡翠绿组件：明文框+复制/还原原文切换，类型整合进按钮，可切徽标模式）；裸磁力哈希自动补全火车头 magnet:?xt=urn:btih:；选中文本工具条默认关闭（Alt+Shift+D 开关），发帖输入框可明文↔密文转换；emoji/标点小链接补网盘胶囊、同背景色隐藏文字显形。纯本地计算，零外部请求。
 // @description:en  Directly decode Baijiaxing / Core Values / Foyue / Rushiwowen / Foyouyue ciphers in place in a two-part emerald component (plaintext box, copy/restore-original toggle with the cipher type in the button); complete bare magnet hashes with the magnet:?xt=urn:btih: head; selection toolbar off by default (Alt+Shift+D to toggle), posting-box converter included. Fully local, no network requests.
 // @author       loadingi
@@ -3670,15 +3670,15 @@ const LZMA_JS = (function () {
     .cdx-chip .cdx-pwd { color: var(--cd-ink-soft); font-weight: 500; }
     .cdx-chip .cdx-btn { ${CD_BTN_CSS} padding: 3px 9px; font-size: 11.5px; }
     ${cdBtnStates('.cdx-chip .cdx-btn')}
-    .cdx-reveal { ${CD_TOKENS} background: rgba(245,183,49,.28) !important;
-      color: #6b4a00 !important; border-bottom: 1.5px dashed #c98a00;
-      border-radius: 3px; padding: 0 2px; }
+    /* 同色隐藏文字：与网盘胶囊同款包裹，琥珀描边区分来源 */
+    .cdx-reveal-chip { border-color: rgba(201,138,0,.55) !important;
+      background: linear-gradient(180deg, #fffdf4, #fdf3d7) !important;
+      color: #6b4a00 !important; }
+    .cdx-reveal-chip * { color: inherit !important; background: transparent !important; }
     @media (prefers-color-scheme: dark) {
-      .cdx-reveal { background: rgba(245,183,49,.22) !important; color: #ffd97a !important; }
+      .cdx-reveal-chip { background: linear-gradient(180deg, #2b2410, #241d0c) !important;
+        color: #ffd97a !important; border-color: rgba(245,183,49,.5) !important; }
     }
-    .cdx-reveal-btn { ${CD_TOKENS} ${CD_BTN_CSS} padding: 2px 8px; font-size: 11.5px;
-      margin-left: .3em; vertical-align: middle; }
-    ${cdBtnStates('.cdx-reveal-btn')}
     /* 窄屏：不换行、不把明文框挤到第二行，只收紧间距字号，
        明文框靠 flex 收缩多截断，按钮保持完整 */
     @media (max-width: 560px) {
@@ -4246,13 +4246,9 @@ const LZMA_JS = (function () {
         (Array.isArray(color) && contrastRatio(color, effectiveBg(el)) < 1.6);
       if (!hidden) continue;
       el.dataset.cdxReveal = '1';
-      el.classList.add('cdx-reveal');
+      el.classList.add('cdx-chip', 'cdx-reveal-chip');
       el.title = '隐藏文字（原与背景同色，已显形）';
-      if (text.length <= 64) {
-        const btn = copyBtn(text);
-        btn.classList.add('cdx-reveal-btn');
-        el.after(btn);
-      }
+      if (text.length <= 64) el.appendChild(copyBtn(text));
       done++;
     }
   }
@@ -4292,7 +4288,7 @@ const LZMA_JS = (function () {
       (n) => n.nodeType === 1 && n !== host && !n.classList?.contains('cipher-decoder-badge') &&
              !n.classList?.contains('cipher-decoder-btn') &&
              !n.classList?.contains('cipher-decoder-hit') &&
-             !n.classList?.contains('cdx-chip') && !n.classList?.contains('cdx-reveal-btn')));
+             !n.classList?.contains('cdx-chip') && !n.classList?.contains('cdx-reveal-chip')));
     if (!relevant) return;
     clearTimeout(scanTimer);
     scanTimer = setTimeout(() => scanPage(document.body), 800);
