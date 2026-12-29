@@ -2,8 +2,8 @@
 // @name         百家姓暗号·核心价值观·与佛论禅 就地解密
 // @name:en      Cipher Decoder (Baijiaxing / Core Values / Foyue)
 // @namespace    loadingi.local
-// @version      0.5.1
-// @description  自动识别百家姓暗号、核心价值观、佛曰/如是我闻/佛又曰密文并直接就地解密（两段式翡翠绿组件：明文框+复制/还原原文切换，类型整合进按钮，可切徽标模式）；裸磁力哈希自动补全火车头 magnet:?xt=urn:btih:；选中文本工具条默认关闭（Alt+Shift+D 开关），发帖输入框可明文↔密文转换。纯本地计算，零外部请求。
+// @version      0.6.0
+// @description  自动识别百家姓暗号、核心价值观、佛曰/如是我闻/佛又曰密文并直接就地解密（两段式翡翠绿组件：明文框+复制/还原原文切换，类型整合进按钮，可切徽标模式）；裸磁力哈希自动补全火车头 magnet:?xt=urn:btih:；选中文本工具条默认关闭（Alt+Shift+D 开关），发帖输入框可明文↔密文转换；emoji/标点小链接补网盘胶囊、同背景色隐藏文字显形。纯本地计算，零外部请求。
 // @description:en  Directly decode Baijiaxing / Core Values / Foyue / Rushiwowen / Foyouyue ciphers in place in a two-part emerald component (plaintext box, copy/restore-original toggle with the cipher type in the button); complete bare magnet hashes with the magnet:?xt=urn:btih: head; selection toolbar off by default (Alt+Shift+D to toggle), posting-box converter included. Fully local, no network requests.
 // @author       loadingi
 // @match        *://*/*
@@ -3539,6 +3539,8 @@ const LZMA_JS = (function () {
     // 选中文本工具条：自动解密已覆盖多数场景，默认关闭防打扰；
     // Alt+Shift+D 或油猴菜单开关，状态持久化。
     selectionToolbar: typeof GM_getValue === 'function' ? GM_getValue('selectionToolbar', false) : false,
+    // 隐藏内容显形：emoji/标点小链接补网盘胶囊、同背景色文字高亮显形，默认开。
+    revealHidden: typeof GM_getValue === 'function' ? GM_getValue('revealHidden', true) : true,
     badgeCount: 0,
   };
   const hitRenderers = []; // 已标注节点的重渲染函数（模式切换时用）
@@ -3656,6 +3658,27 @@ const LZMA_JS = (function () {
     .cdx-fab:active { transform: scale(.97); }
     .cdx-fab:focus-visible { opacity: 1; outline: 2px solid var(--cd-accent);
       outline-offset: 2px; }
+    /* 隐藏内容显形（v0.6）：小链接网盘胶囊 + 同色文字琥珀显形 */
+    .cdx-chip { ${CD_TOKENS} display: inline-flex; align-items: center; gap: 6px;
+      vertical-align: middle; margin: 0 .3em; padding: 3px 4px 3px 10px;
+      font-family: var(--cd-font); font-size: 12.5px; font-weight: 600; line-height: 1.4;
+      color: var(--cd-ink); background: var(--cd-surface);
+      border: 1px solid var(--cd-border); border-radius: 999px;
+      box-shadow: var(--cd-shadow); white-space: nowrap; }
+    .cdx-chip a { color: var(--cd-ink); text-decoration: none; }
+    .cdx-chip a:hover { text-decoration: underline; text-underline-offset: 3px; }
+    .cdx-chip .cdx-pwd { color: var(--cd-ink-soft); font-weight: 500; }
+    .cdx-chip .cdx-btn { ${CD_BTN_CSS} padding: 3px 9px; font-size: 11.5px; }
+    ${cdBtnStates('.cdx-chip .cdx-btn')}
+    .cdx-reveal { ${CD_TOKENS} background: rgba(245,183,49,.28) !important;
+      color: #6b4a00 !important; border-bottom: 1.5px dashed #c98a00;
+      border-radius: 3px; padding: 0 2px; }
+    @media (prefers-color-scheme: dark) {
+      .cdx-reveal { background: rgba(245,183,49,.22) !important; color: #ffd97a !important; }
+    }
+    .cdx-reveal-btn { ${CD_TOKENS} ${CD_BTN_CSS} padding: 2px 8px; font-size: 11.5px;
+      margin-left: .3em; vertical-align: middle; }
+    ${cdBtnStates('.cdx-reveal-btn')}
     /* 窄屏：不换行、不把明文框挤到第二行，只收紧间距字号，
        明文框靠 flex 收缩多截断，按钮保持完整 */
     @media (max-width: 560px) {
@@ -4114,8 +4137,134 @@ const LZMA_JS = (function () {
     node.parentNode.replaceChild(frag, node);
   }
 
+
+  /* ---------- 隐藏内容显形（v0.6） ----------
+   * 论坛两种「防君子」写法：
+   * 1. emoji/表情图/句号等小字符携带超链接（多为网盘分享），
+   *    观众找不到也点不准 → 原链接后补一枚胶囊：网盘名（可点跳转）
+   *    + 提取码 + 复制按钮，原字符保留不动。
+   * 2. 链接/密码写成与背景一致的颜色，选中才看得见 →
+   *    按计算色与有效背景色的对比度判定（不硬编码颜色），
+   *    琥珀底+虚线下划线显形，短文本附复制按钮，URL 可点。
+   * 只处理带内联 color/font[color] 的元素（论坛作者写法），
+   * 避免全页逐节点算样式；签名等正常灰字对比度足够，不误报。 */
+  const PAN_HOSTS = [
+    [/pan\.baidu\.com$/, '百度网盘'], [/pan\.quark\.cn$/, '夸克网盘'],
+    [/aliyundrive\.com$|alipan\.com$/, '阿里云盘'], [/cloud\.189\.cn$/, '天翼云盘'],
+    [/123pan\.com$|123684\.com$|123865\.com$|123912\.com$|123592\.com$/, '123云盘'],
+    [/lanzou[a-z]*\.(com|cn)$/, '蓝奏云'], [/drive\.uc\.cn$/, 'UC网盘'],
+    [/caiyun\.139\.com$|yun\.139\.com$/, '移动云盘'], [/pan\.xunlei\.com$/, '迅雷云盘'],
+    [/mega\.nz$/, 'MEGA'], [/drive\.google\.com$/, 'Google Drive'],
+  ];
+  function panName(hostname) {
+    for (const [re, name] of PAN_HOSTS) if (re.test(hostname)) return name;
+    return null;
+  }
+  function parseRgb(str) {
+    const m = /rgba?\(([^)]+)\)/.exec(str || '');
+    if (!m) return null;
+    const parts = m[1].split(',').map((x) => parseFloat(x));
+    if (parts.length >= 4 && parts[3] === 0) return 'transparent';
+    return parts.slice(0, 3);
+  }
+  function luminance([r, g, b]) {
+    const f = (c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+  }
+  function contrastRatio(a, b) {
+    const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+    return (hi + 0.05) / (lo + 0.05);
+  }
+  function effectiveBg(el) {
+    for (let n = el; n; n = n.parentElement) {
+      const bg = parseRgb(getComputedStyle(n).backgroundColor);
+      if (Array.isArray(bg)) return bg;
+    }
+    return [255, 255, 255];
+  }
+  function copyBtn(text, label) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'cdx-btn';
+    btn.textContent = label || '复制';
+    btn.addEventListener('click', async (e) => {
+      e.preventDefault(); e.stopPropagation();
+      const ok = await copyText(text);
+      btn.textContent = ok ? '✓ 已复制' : '复制失败';
+      setTimeout(() => { btn.textContent = label || '复制'; }, 1600);
+    });
+    return btn;
+  }
+  function revealTinyLinks(rootNode) {
+    const anchors = (rootNode || document.body).querySelectorAll('a[href]');
+    let done = 0;
+    for (const a of anchors) {
+      if (done >= 100) break;
+      if (a.dataset.cdxChip || a.closest('.cdx-chip, .cdx')) continue;
+      const text = (a.textContent || '').trim();
+      // 小字符链接：文字 ≤2 字（句号/emoji）或纯表情图无文字
+      if (text.length > 2) continue;
+      let url;
+      try { url = new URL(a.href); } catch { continue; }
+      if (!/^https?:$/.test(url.protocol)) continue;
+      if (/\.(jpe?g|png|gif|webp|bmp|svg|ico)$/i.test(url.pathname)) continue;
+      const pan = panName(url.hostname);
+      // 非网盘的外链小字符也补胶囊（域名），同站小链接（楼层/导航）不碰
+      if (!pan && url.hostname === location.hostname) continue;
+      a.dataset.cdxChip = '1';
+      const chip = document.createElement('span');
+      chip.className = 'cdx-chip';
+      chip.title = '小字符隐藏的链接：' + url.href;
+      const link = document.createElement('a');
+      link.href = url.href; link.target = '_blank'; link.rel = 'noopener noreferrer';
+      link.textContent = (pan || url.hostname) + ' ↗';
+      chip.appendChild(link);
+      const pwd = url.searchParams.get('pwd');
+      if (pwd) {
+        const p = document.createElement('span');
+        p.className = 'cdx-pwd';
+        p.textContent = '提取码 ' + pwd;
+        chip.appendChild(p);
+      }
+      chip.appendChild(copyBtn(url.href));
+      a.after(chip);
+      done++;
+    }
+  }
+  function revealCamouflaged(rootNode) {
+    const els = (rootNode || document.body)
+      .querySelectorAll('[style*="color"], font[color]');
+    let done = 0;
+    for (const el of els) {
+      if (done >= 100) break;
+      if (el.dataset.cdxReveal || el.closest('.cdx, .cdx-chip')) continue;
+      const text = (el.textContent || '').trim();
+      if (!text || text.length > 500) continue;
+      if (el.querySelector('a, img, table')) continue; // 只处理纯文字块
+      const color = parseRgb(getComputedStyle(el).color);
+      const hidden = color === 'transparent' ||
+        (Array.isArray(color) && contrastRatio(color, effectiveBg(el)) < 1.6);
+      if (!hidden) continue;
+      el.dataset.cdxReveal = '1';
+      el.classList.add('cdx-reveal');
+      el.title = '隐藏文字（原与背景同色，已显形）';
+      if (text.length <= 64) {
+        const btn = copyBtn(text);
+        btn.classList.add('cdx-reveal-btn');
+        el.after(btn);
+      }
+      done++;
+    }
+  }
+  function revealHiddenContent(rootNode) {
+    if (!state.revealHidden || !document.body) return;
+    ensurePageStyle();
+    try { revealTinyLinks(rootNode); } catch { /* 单类失败不影响解密 */ }
+    try { revealCamouflaged(rootNode); } catch { /* 同上 */ }
+  }
+
   function scanPage(rootNode) {
-    if (!state.autoDetect || state.badgeCount >= MAX_BADGES) return;
+    if (!state.autoDetect || state.badgeCount >= MAX_BADGES) { revealHiddenContent(rootNode || document.body); return; }
     const walker = document.createTreeWalker(rootNode || document.body, NodeFilter.SHOW_TEXT, {
       acceptNode(node) {
         const parent = node.parentElement;
@@ -4133,6 +4282,7 @@ const LZMA_JS = (function () {
       if (state.badgeCount >= MAX_BADGES) break;
       if (n.isConnected) scanTextNode(n);
     }
+    revealHiddenContent(rootNode || document.body);
   }
 
   let scanTimer = null;
@@ -4141,7 +4291,8 @@ const LZMA_JS = (function () {
     const relevant = mutations.some((mu) => [...mu.addedNodes].some(
       (n) => n.nodeType === 1 && n !== host && !n.classList?.contains('cipher-decoder-badge') &&
              !n.classList?.contains('cipher-decoder-btn') &&
-             !n.classList?.contains('cipher-decoder-hit')));
+             !n.classList?.contains('cipher-decoder-hit') &&
+             !n.classList?.contains('cdx-chip') && !n.classList?.contains('cdx-reveal-btn')));
     if (!relevant) return;
     clearTimeout(scanTimer);
     scanTimer = setTimeout(() => scanPage(document.body), 800);
@@ -4354,6 +4505,12 @@ const LZMA_JS = (function () {
     });
     GM_registerMenuCommand('选中工具条：' + (state.selectionToolbar ? '开（点击关闭）' : '关（点击开启，Alt+Shift+D）'),
       toggleSelectionToolbar);
+    GM_registerMenuCommand('隐藏内容显形：' + (state.revealHidden ? '开（点击关闭）' : '关（点击开启）'), () => {
+      state.revealHidden = !state.revealHidden;
+      if (typeof GM_setValue === 'function') GM_setValue('revealHidden', state.revealHidden);
+      showToast('隐藏内容显形已' + (state.revealHidden ? '开启，刷新页面生效' : '关闭，刷新页面生效'));
+      if (state.revealHidden) revealHiddenContent(document.body);
+    });
     GM_registerMenuCommand('自动识别：' + (state.autoDetect ? '开（点击关闭）' : '关（点击开启）'), () => {
       state.autoDetect = !state.autoDetect;
       if (typeof GM_setValue === 'function') GM_setValue('autoDetect', state.autoDetect);
