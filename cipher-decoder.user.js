@@ -2,7 +2,7 @@
 // @name         百家姓暗号·核心价值观·与佛论禅 就地解密
 // @name:en      Cipher Decoder (Baijiaxing / Core Values / Foyue)
 // @namespace    loadingi.local
-// @version      0.6.2
+// @version      0.6.3
 // @description  自动识别百家姓暗号、核心价值观、佛曰/如是我闻/佛又曰密文并直接就地解密（两段式翡翠绿组件：明文框+复制/还原原文切换，类型整合进按钮，可切徽标模式）；裸磁力哈希自动补全火车头 magnet:?xt=urn:btih:；选中文本工具条默认关闭（Alt+Shift+D 开关），发帖输入框可明文↔密文转换；emoji/标点小链接补网盘胶囊、同背景色隐藏文字显形。纯本地计算，零外部请求。
 // @description:en  Directly decode Baijiaxing / Core Values / Foyue / Rushiwowen / Foyouyue ciphers in place in a two-part emerald component (plaintext box, copy/restore-original toggle with the cipher type in the button); complete bare magnet hashes with the magnet:?xt=urn:btih: head; selection toolbar off by default (Alt+Shift+D to toggle), posting-box converter included. Fully local, no network requests.
 // @author       loadingi
@@ -4256,8 +4256,12 @@ const LZMA_JS = (function () {
       done++;
     }
   }
+  // 显形只在福利吧系站点启用：X/Google 等站的小链接与同色判定会误伤
+  // 正常 UI（头像/图标链接、深色元素），磁力与解密不受此限、全站可用。
+  const REVEAL_SITE = /(^|\.)(wnflb|fuli|fuliba)[a-z0-9-]*\./i;
   function revealHiddenContent(rootNode) {
     if (!state.revealHidden || !document.body) return;
+    if (!REVEAL_SITE.test(location.hostname)) return;
     ensurePageStyle();
     try { revealTinyLinks(rootNode); } catch { /* 单类失败不影响解密 */ }
     try { revealCamouflaged(rootNode); } catch { /* 同上 */ }
