@@ -2,7 +2,7 @@
 // @name         百家姓暗号·核心价值观·与佛论禅 就地解密
 // @name:en      Cipher Decoder (Baijiaxing / Core Values / Foyue)
 // @namespace    loadingi.local
-// @version      0.5.0
+// @version      0.5.1
 // @description  自动识别百家姓暗号、核心价值观、佛曰/如是我闻/佛又曰密文并直接就地解密（两段式翡翠绿组件：明文框+复制/还原原文切换，类型整合进按钮，可切徽标模式）；裸磁力哈希自动补全火车头 magnet:?xt=urn:btih:；选中文本工具条默认关闭（Alt+Shift+D 开关），发帖输入框可明文↔密文转换。纯本地计算，零外部请求。
 // @description:en  Directly decode Baijiaxing / Core Values / Foyue / Rushiwowen / Foyouyue ciphers in place in a two-part emerald component (plaintext box, copy/restore-original toggle with the cipher type in the button); complete bare magnet hashes with the magnet:?xt=urn:btih: head; selection toolbar off by default (Alt+Shift+D to toggle), posting-box converter included. Fully local, no network requests.
 // @author       loadingi
@@ -3584,11 +3584,13 @@ const LZMA_JS = (function () {
     box-shadow: 0 1px 2px rgba(6,60,40,.06);
     transition: background .16s ease, border-color .16s ease, color .16s ease,
       transform .16s ease, box-shadow .16s ease;`;
-  const CD_BTN_STATES = `
-    :hover { background: var(--cd-btn-hover); border-color: var(--cd-border);
+  // 注意：每条规则必须带完整选择器，否则 :active/:focus-visible 会变成
+  // 全局规则，点击任意页面都会让整页 scale(.97)（v0.5.0 实测 bug）。
+  const cdBtnStates = (sel) => `
+    ${sel}:hover { background: var(--cd-btn-hover); border-color: var(--cd-border);
       transform: translateY(-.5px); box-shadow: 0 3px 8px -3px rgba(6,90,58,.35); }
-    :active { transform: translateY(0) scale(.97); box-shadow: none; }
-    :focus-visible { outline: 2px solid var(--cd-accent); outline-offset: 2px; }`;
+    ${sel}:active { transform: translateY(0) scale(.97); box-shadow: none; }
+    ${sel}:focus-visible { outline: 2px solid var(--cd-accent); outline-offset: 2px; }`;
 
   // 页面内组件样式（唯一前缀 cdx-，注入一次；明文保持可选中）
   const PAGE_CSS = `
@@ -3625,7 +3627,7 @@ const LZMA_JS = (function () {
       font-size: .88em; }
     .cdx-actions { display: inline-flex; gap: 5px; flex: none; }
     .cdx .cdx-btn { ${CD_BTN_CSS} }
-    .cdx .cdx-btn${CD_BTN_STATES}
+    ${cdBtnStates('.cdx .cdx-btn')}
     .cdx .cdx-btn svg { width: 13px; height: 13px; flex: none; }
     .cdx .cdx-btn.cdx-primary { color: var(--cd-accent-ink); border-color: transparent;
       background: linear-gradient(135deg, var(--cd-accent), var(--cd-accent-deep));
@@ -3640,7 +3642,7 @@ const LZMA_JS = (function () {
     .cdx-badge { ${CD_BTN_CSS} margin: 0 .18em; vertical-align: middle;
       background: var(--cd-surface); border-color: var(--cd-border);
       box-shadow: var(--cd-shadow); }
-    .cdx-badge${CD_BTN_STATES}
+    ${cdBtnStates('.cdx-badge')}
     .cdx-badge svg { width: 13px; height: 13px; flex: none; }
     .cdx.cdx-warn { background: var(--cd-warn-surface); border-color: var(--cd-warn-border); }
     .cdx.cdx-warn .cdx-btn { color: var(--cd-warn-ink); border-color: var(--cd-warn-border); }
@@ -3710,7 +3712,7 @@ const LZMA_JS = (function () {
         max-height: 40vh; overflow: auto; font-size: 13.5px; }
       .cd-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; align-items: center; }
       button { ${CD_BTN_CSS} padding: 7px 13px; font-size: 13px; }
-      button${CD_BTN_STATES}
+      ${cdBtnStates('button')}
       button svg { width: 13px; height: 13px; flex: none; }
       button.cd-primary { color: var(--cd-accent-ink); border-color: transparent;
         background: linear-gradient(135deg, var(--cd-accent), var(--cd-accent-deep));
