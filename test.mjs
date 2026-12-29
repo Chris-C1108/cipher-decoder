@@ -6,7 +6,8 @@ import crypto from 'node:crypto';
 const require = createRequire(import.meta.url);
 const {
   bjxEncode, bjxDecode, cvEncode, cvDecode,
-  foyueEncodeBody, foyueDecodeBody, tryDecodeAny, TYPES,
+  foyueEncodeBody, foyueDecodeBody, foyue2EncodeBody, foyue2DecodeBody,
+  takuronEncodeBody, takuronDecodeBody, md5Bytes, tryDecodeAny, TYPES,
   aesCbcEncrypt, aesCbcDecrypt,
   completeMagnetHead, isBareMagnetHash, applyMagnetHead, encodeAny,
   shouldAnnotateBareHash, findMagnetHits,
@@ -126,7 +127,7 @@ ok('自动判型', () => {
   );
   assert.equal(tryDecodeAny(cvEncode('https://example.com')).type, 'cv');
   assert.equal(tryDecodeAny(TYPES.foyue.encode('测试')).plain, '测试');
-  assert.deepEqual(tryDecodeAny('如是我闻：謹穆僧室藝瑟彌提'), { type: 'foyue2', plain: null });
+  assert.deepEqual(tryDecodeAny('如是我闻：謹穆僧室藝瑟彌提'), { type: 'foyue2', plain: null }); // 截断密文失败态
   assert.equal(tryDecodeAny('这是一段普通中文文本，没有密文。'), null);
 });
 
@@ -134,6 +135,72 @@ ok('自动判型', () => {
 const HASH40 = '0123456789abcdef0123456789abcdef01234567';
 const HASH64 = '0123456789abcdef'.repeat(4);
 const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'; // 32 位 Base32
+
+// ---------- 如是我闻 V2 ----------
+ok('如是我闻 已知样本解密（playGitboy/YuFoLunChan）', () => {
+  const body = '名西三陵帝焰数诵诸山众參哈瑟倒陰捨劫奉惜逝定雙月奉倒放足即闍重号貧老诵夷經友利普过孕北至花令藐灯害蒙能羅福羅夢开雙禮琉德护慈積寫阿璃度戏便通故西故敬于瑟行雙知宇信在礙哈数及息闍殺陵游盧槃药諦慈灯究幽灯豆急彌貧豆親诵梭量树琉敬精者楞来西陰根五消夢众羅持造彌六师彌怖精僧璃夫薩竟祖方夢訶橋經文路困如牟憐急尼念忧戏輸教乾楞能敬告树来楞殊倒哈在紛除亿茶涅根輸持麼阿空瑟稳住濟号他方牟月息盡即来通貧竟怖如槃精老盡恤及游薩戏师毒兄宝下行普鄉释下告劫惜进施盡豆告心蒙紛信胜东蒙求帝金量礙故弟帝普劫夜利除積众老陀告沙師尊尼捨惜三依老蒙守精于排族祖在师利寫首念凉梭妙經栗穆愛憐孝粟尊醯造解住時刚槃宗解牟息在量下恐教众智焰便醯除寂想虚中顛老弥诸持山諦月真羅陵普槃下遠涅能开息灯和楞族根羅宝戒药印困求及想月涅能进至贤金難殊毘瑟六毘捨薩槃族施帝遠念众胜夜夢各万息尊薩山哈多皂诵盡药北及雙栗师幽持牟尼隸姪遠住孕寂以舍精花羅界去住勒排困多閦呼皂難于焰以栗婦愛闍多安逝告槃藐矜竟孕彌弟多者精师寡寫故璃舍各亦方特路茶豆積梭求号栗怖夷凉在顛豆胜住虚解鄉姪利琉三槃以舍劫鄉陀室普焰于鄉依朋故能劫通';
+  const plain = foyue2DecodeBody(body);
+  assert.equal(plain.length, 1024);
+  assert.match(plain, /^[0-9A-F]+$/);
+  assert.ok(plain.startsWith('523156615245644E536C564856544E565130354B'));
+  assert.equal(tryDecodeAny('如是我闻：' + body).type, 'foyue2');
+});
+
+ok('如是我闻 往返（中英文/emoji/链接/长文本）', () => {
+  for (const s of [
+    'test测试测试测试',
+    'hello 😀 emoji 与佛论禅',
+    'https://sleazyfork.org/zh-CN/scripts/613358',
+    'magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567',
+    '长文本'.repeat(200),
+    'a',
+  ]) {
+    assert.equal(foyue2DecodeBody(foyue2EncodeBody(s)), s);
+    assert.equal(TYPES.foyue2.decode(TYPES.foyue2.encode(s)), s);
+  }
+  assert.throws(() => foyue2EncodeBody(''));
+});
+
+// ---------- 佛又曰（Takuron）/ 佛曰加密版 ----------
+ok('MD5 标准向量', () => {
+  assert.equal(Buffer.from(md5Bytes(new TextEncoder().encode('abc'))).toString('hex'),
+    '900150983cd24fb0d6963f7d28e17f72');
+  assert.equal(Buffer.from(md5Bytes(new Uint8Array(0))).toString('hex'),
+    'd41d8cd98f00b204e9800998ecf8427e');
+});
+
+ok('佛又曰 已知样本解密（dsh-buddha README，默认口令）', () => {
+  // 该样本实际明文为 42（与仓库 README 示例文案不符，算法以此为准）
+  const body = '栗摩阇陀萨驮尼佛舍曳皤呼娑皤伊曳伊穆皤谨喝烁羯唵穆栗埵孕嚧提唎栗栗漫';
+  assert.equal(takuronDecodeBody(body), '42');
+  assert.deepEqual(tryDecodeAny('佛又曰：' + body), { type: 'foyouyue', plain: '42' });
+});
+
+ok('佛曰加密版 已知样本解密（自定义口令 ncvt，CTF 博客样本）', () => {
+  const body = '楞夜度唵咩沙佛度伊埵孕苏蒙羯谨悉喝悉输皤伊嚧提佛唎怛地醯穆摩娑罚参尼钵娑唎阿吉喝迦萨阿墀输吉南嚧埵烁沙罚数那孕诃利陀数栗写皤沙陀佛唎利伽嚧谨喝埵呼沙楞伊谨伽悉唎豆伊夜夜醯吉怛遮驮孕唵曳曳陀佛输哆羯哆陀尼穆婆地输室谨诃遮罚钵哆羯夜伊苏唵利怛怛楞耶数利啰烁他陀烁俱俱数阇呼驮遮佛数栗夜伽埵阇地哆遮阿阇他吉摩尼喝地钵舍吉室唵舍遮罚地谨钵豆摩啰穆钵菩皤楞佛那遮度舍咩嚧摩数悉阿夜钵摩唎舍迦喝咩婆羯数耶伽穆写醯伊穆耶喝唵孕苏伊帝南喝孕苏无耶栗他烁遮苏夜栗墀写伽烁伊墀那沙豆尼谨无钵地写数蒙啰唵舍罚婆孕诃卢他伊无吉萨无迦萨尼迦菩数吉婆钵迦菩羯遮嚧埵苏醯咩他他苏摩楞舍楞怛卢利沙墀帝参帝耶诃输啰怛阿伊孕驮阇萨蒙舍阿迦罚婆罚罚佛唎怛利舍醯无驮娑利帝摩娑墀唎阇怛栗阇夜婆参利摩呼尼哆唎度提南伽墀夜萨阿卢数楞输唵摩利唎帝烁怛写豆提豆怛娑咩卢参驮怛呼娑吉唵遮沙呼菩地豆提烁夜楞唎俱唵那埵尼孕参墀耶伽室写夜室写卢俱阇室哆他阿婆悉陀帝夜苏吉沙提唵佛烁伊写摩罚诃皤怛萨那吉伽室菩墀烁唎舍利无楞菩谨地提伽苏栗吉迦夜啰度度舍悉啰羯啰卢伊啰罚阇萨尼楞菩埵阇穆迦写哆阿唎卢菩怛钵地耶尼楞尼埵写驮诃吉遮罚娑夜皤数啰俱佛遮那呼舍嚧卢迦他皤悉哆南室呼驮蒙怛孕怛唵无帝萨南佛唵数怛数摩度摩伊罚漫漫';
+  const plain = takuronDecodeBody(body, 'ncvt');
+  assert.ok(plain.startsWith('&#48;&#120;&#51;'));
+  // 默认口令解不开 -> 失败态（plain:null），不假装成功
+  assert.deepEqual(tryDecodeAny('佛曰：' + body), { type: 'foyuex', plain: null });
+});
+
+ok('佛又曰/加密版 往返与判型', () => {
+  for (const s of ['收到', 'hello 世界 😀', 'https://example.com', '长'.repeat(100)]) {
+    assert.equal(TYPES.foyouyue.decode(TYPES.foyouyue.encode(s)), s);
+    assert.equal(TYPES.foyuex.decode(TYPES.foyuex.encode(s)), s);
+  }
+  // 佛曰：前缀的加密版密文判型为 foyuex，不与原版 V1 混淆
+  const x = TYPES.foyuex.encode('加密版测试');
+  assert.deepEqual(tryDecodeAny(x), { type: 'foyuex', plain: '加密版测试' });
+  // 自定义口令的佛又曰 -> 失败态
+  const custom = '佛又曰：' + takuronEncodeBody('秘密', 'my-secret-key');
+  assert.deepEqual(tryDecodeAny(custom), { type: 'foyouyue', plain: null });
+  // 解密结果裸哈希补火车头（新格式同样适用）
+  assert.equal(tryDecodeAny(TYPES.foyue2.encode(HASH40)).plain,
+    'magnet:?xt=urn:btih:' + HASH40);
+  assert.equal(tryDecodeAny(TYPES.foyouyue.encode(HASH40)).plain,
+    'magnet:?xt=urn:btih:' + HASH40);
+});
 
 ok('火车头补全 三类裸哈希', () => {
   assert.equal(completeMagnetHead(HASH40), 'magnet:?xt=urn:btih:' + HASH40);
