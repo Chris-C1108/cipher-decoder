@@ -82,8 +82,12 @@
 ## 安装
 
 1. 安装 Tampermonkey（或 ScriptCat 等兼容管理器）。
-2. 打开 `cipher-decoder.user.js`，管理器会弹出安装确认；或在
-   管理器中新建脚本并粘贴全文。
+2. 打开安装链接，管理器会弹出安装确认（任选其一）：
+   - Greasyfork：https://greasyfork.org/zh-CN/scripts/613358
+   - GitHub 直达（国内经 wget.la 代理）：https://wget.la/https://raw.githubusercontent.com/Chris-C1108/cipher-decoder/main/cipher-decoder.user.js
+   - 或在管理器中新建脚本并粘贴 `cipher-decoder.user.js` 全文。
+   脚本头已带 `@updateURL`/`@downloadURL`（wget.la 代理 GitHub raw），
+   直达安装的用户也能自动更新。
 3. 刷新任意含密文的页面，密文会直接显示为明文。
 
 权限最小化：仅 `GM_registerMenuCommand`、`GM_getValue`、
